@@ -33,4 +33,4 @@ Faqat ruxsat berilgan muhitda ishlating (HTB, TryHackMe, o'z VM'ingiz).
 Ruxsatsiz tizimlarni skanerlash qonunga xilofdir.
 
 ## Muallif
-[Ismingiz], kiberxavfsizlik o'rganuvchisi
+[Samandar], kiberxavfsizlik o'rganuvchisi

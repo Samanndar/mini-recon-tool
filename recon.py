@@ -1,4 +1,6 @@
 import argparse
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,8 +16,13 @@ if shutil.which("nmap") is None:
     print("[!] Nmap topilmadi. O'rnating: sudo apt install nmap")
     sys.exit(1)
 
-# 3. Nmap'ni ishga tushirish
-xml_file = "natija.xml"
+# 3. Fayl nomlarini tayyorlash
+safe_target = re.sub(r"[^A-Za-z0-9._-]", "_", args.target)
+os.makedirs("reports", exist_ok=True)
+xml_file = f"reports/{safe_target}.xml"
+report_file = f"reports/{safe_target}.md"
+
+# 4. Nmap'ni ishga tushirish
 cmd = ["nmap", "-sV", "-F", "-oX", xml_file, args.target]
 
 print(f"[*] Skanerlanmoqda: {args.target}")
@@ -28,7 +35,7 @@ if proc.returncode != 0:
 
 print(f"[+] Natija saqlandi: {xml_file}")
 
-# 4. XML'ni o'qish
+# 5. XML'ni o'qish
 try:
     root = ET.parse(xml_file).getroot()
 except (ET.ParseError, FileNotFoundError):
@@ -79,17 +86,17 @@ for port in root.iter("port"):
 
         results.append((port_id, name, f"{product} {version}".strip(), hints.get(port_id, "-")))
 
-# Sikl tugadi. Ochiq port bo'lmasa, shu yerda to'xtaymiz
+# Ochiq port bo'lmasa, shu yerda to'xtaymiz
 if not results:
     print("[!] Ochiq port topilmadi (portlar yopiq yoki filtrlangan).")
     sys.exit(0)
 
-# 5. Markdown hisobot
-with open("report.md", "w", encoding="utf-8") as f:
+# 6. Markdown hisobot
+with open(report_file, "w", encoding="utf-8") as f:
     f.write(f"# Recon hisoboti: {args.target}\n\n")
     f.write("| Port | Servis | Versiya | Keyingi qadam |\n")
     f.write("|------|--------|---------|---------------|\n")
     for port_id, name, ver, hint in results:
         f.write(f"| {port_id} | {name} | {ver} | {hint} |\n")
 
-print("\n[+] Hisobot saqlandi: report.md")
+print(f"\n[+] Hisobot saqlandi: {report_file}")

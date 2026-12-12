@@ -5,27 +5,52 @@ import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from datetime import datetime
 
-# 1. Argumentni olish
+# 1. Argumentlarni olish
 parser = argparse.ArgumentParser(description="Mini Recon Tool")
 parser.add_argument("target", help="Target IP yoki hostname")
+parser.add_argument("--full", action="store_true",
+                    help="Barcha 65535 portni skanerlash (sekinroq)")
+parser.add_argument("--yes", action="store_true",
+                    help="Ruxsat so'rovini o'tkazib yuborish")
 args = parser.parse_args()
 
-# 2. Nmap o'rnatilganini tekshirish
+# 2. Subnet hozircha qo'llab-quvvatlanmaydi
+if "/" in args.target:
+    print("[!] Hozircha faqat bitta host qo'llab-quvvatlanadi (subnet emas).")
+    sys.exit(1)
+
+# 3. Ruxsatni tasdiqlash
+if not args.yes:
+    answer = input("[?] Bu tizimni skanerlashga ruxsatingiz bormi? (ha/yo'q): ")
+    if answer.strip().lower() not in ("ha", "h", "yes", "y"):
+        print("[!] To'xtatildi. Faqat ruxsat berilgan tizimlarni skanerlang.")
+        sys.exit(0)
+
+# 4. Nmap o'rnatilganini tekshirish
 if shutil.which("nmap") is None:
     print("[!] Nmap topilmadi. O'rnating: sudo apt install nmap")
     sys.exit(1)
 
-# 3. Fayl nomlarini tayyorlash
+# 5. Fayl nomlarini tayyorlash
 safe_target = re.sub(r"[^A-Za-z0-9._-]", "_", args.target)
 os.makedirs("reports", exist_ok=True)
 xml_file = f"reports/{safe_target}.xml"
 report_file = f"reports/{safe_target}.md"
 
-# 4. Nmap'ni ishga tushirish
-cmd = ["nmap", "-sV", "-F", "-oX", xml_file, args.target]
+# 6. Skan turini tanlash
+if args.full:
+    scan_flags = ["-p-"]
+    scan_name = "To'liq (barcha 65535 port)"
+else:
+    scan_flags = ["-F"]
+    scan_name = "Tez (eng mashhur 100 port)"
 
-print(f"[*] Skanerlanmoqda: {args.target}")
+# 7. Nmap'ni ishga tushirish
+cmd = ["nmap", "-sV"] + scan_flags + ["-oX", xml_file, args.target]
+
+print(f"[*] Skanerlanmoqda: {args.target} [{scan_name}]")
 proc = subprocess.run(cmd, capture_output=True, text=True)
 
 if proc.returncode != 0:
@@ -35,7 +60,7 @@ if proc.returncode != 0:
 
 print(f"[+] Natija saqlandi: {xml_file}")
 
-# 5. XML'ni o'qish
+# 8. XML'ni o'qish
 try:
     root = ET.parse(xml_file).getroot()
 except (ET.ParseError, FileNotFoundError):
@@ -49,12 +74,12 @@ hints = {
     "143": "IMAP: pochta qutisiga kirish imkoniyatini tekshiring",
     "139": "SMB: anonymous kirish va ochiq papkalarni tekshiring",
     "445": "SMB: smbclient -L bilan papkalar ro'yxatini ko'ring",
-    # O'zingiz yozing (# belgisini olib tashlang):
+    # O'zingiz yozing (# belgisini olib tashlang va matnni o'zgartiring):
     # "21": "...",
     # "3306": "...",
 }
 
-# Host holatini tekshirish
+# 9. Host holatini tekshirish
 host_status = root.find("host/status")
 if host_status is None or host_status.get("state") != "up":
     print("[!] Host javob bermadi (o'chiq yoki VPN ulanmagan).")
@@ -84,16 +109,22 @@ for port in root.iter("port"):
         if port_id in hints:
             print(f"       -> {hints[port_id]}")
 
-        results.append((port_id, name, f"{product} {version}".strip(), hints.get(port_id, "-")))
+        results.append((port_id, name, f"{product} {version}".strip(),
+                        hints.get(port_id, "-")))
 
-# Ochiq port bo'lmasa, shu yerda to'xtaymiz
+# 10. Ochiq port bo'lmasa, to'xtaymiz
 if not results:
     print("[!] Ochiq port topilmadi (portlar yopiq yoki filtrlangan).")
     sys.exit(0)
 
-# 6. Markdown hisobot
+# 11. Markdown hisobot
+now = datetime.now().strftime("%Y-%m-%d %H:%M")
+
 with open(report_file, "w", encoding="utf-8") as f:
     f.write(f"# Recon hisoboti: {args.target}\n\n")
+    f.write(f"- **Sana:** {now}\n")
+    f.write(f"- **Skan turi:** {scan_name}\n")
+    f.write(f"- **Ochiq portlar soni:** {len(results)}\n\n")
     f.write("| Port | Servis | Versiya | Keyingi qadam |\n")
     f.write("|------|--------|---------|---------------|\n")
     for port_id, name, ver, hint in results:

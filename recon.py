@@ -74,9 +74,8 @@ hints = {
     "143": "IMAP: pochta qutisiga kirish imkoniyatini tekshiring",
     "139": "SMB: anonymous kirish va ochiq papkalarni tekshiring",
     "445": "SMB: smbclient -L bilan papkalar ro'yxatini ko'ring",
-    # O'zingiz yozing (# belgisini olib tashlang va matnni o'zgartiring):
-    # "21": "...",
-    # "3306": "...",
+    "21": "FTP: anonymous login ruxsat etilganmi va yozish mumkinmi, tekshiring",
+    "3306": "MySQL: tashqaridan ulanish, bo'sh/standart parol va versiyani tekshiring (mysql, nmap mysql-info)",
 }
 
 # 9. Host holatini tekshirish
